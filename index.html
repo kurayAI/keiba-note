@@ -272,6 +272,16 @@
       font-weight: 700;
       margin: 12px 0;
     }
+    .notice-box {
+      background: #fff8e6;
+      border: 2px solid #c98a1c;
+      border-radius: 12px;
+      padding: 12px 16px;
+      color: #664204;
+      font-weight: 700;
+      font-size: 0.94rem;
+      margin: 12px 0;
+    }
     .saved-banner {
       background: #fff6db;
       border: 2px solid #c9921e;
@@ -622,12 +632,16 @@
       <output id="status" class="status-box" aria-live="polite">① 単勝・複勝 と ② 馬連 を貼り付けてください。</output>
     </section>
 
-    <!-- 時刻不一致時の明示確認カード（安全停止条件） -->
+    <!-- 時刻差が大きい場合・最終オッズ混在時の明示確認カード（安全停止条件） -->
     <section id="confirm" class="card card-highlight" hidden>
-      <h2>オッズの時刻を確認してください</h2>
+      <h2>オッズの時刻差を確認してください</h2>
       <p id="identity"></p>
       <p id="times"></p>
-      <p id="mismatch" class="warning-box">単勝・複勝と馬連で更新時刻が異なります。同じ時点のオッズではありません。この組み合わせで計算する場合だけ下のボタンを押してください。</p>
+      <p id="mismatch" class="warning-box">単勝・複勝と馬連で更新時刻が大きく異なります。同じ時点のオッズではありません。このまま計算するか、コピーし直してください。</p>
+      <div class="stack">
+        <button id="calculate" type="button" class="btn-primary">時刻差は問題ないため、このまま計算する</button>
+        <button id="cancel-confirm" type="button" class="btn-outline">コピーし直す（戻る）</button>
+      </div>
       <details>
         <summary>読み取ったオッズ一覧を見る</summary>
         <div class="table-wrap">
@@ -639,10 +653,6 @@
           </table>
         </div>
       </details>
-      <div class="stack">
-        <button id="calculate" type="button" class="btn-primary">時刻の違いを確認して計算する</button>
-        <button id="cancel-confirm" type="button" class="btn-outline">計算せず戻る</button>
-      </div>
     </section>
 
     <!-- 計算結果エリア -->
@@ -673,7 +683,7 @@
     </details>
 
     <footer>
-      父の競馬ノート（静的Webアプリ版 0.3.0 / 父親オリジナル規則 2026-09-06）<br>
+      父の競馬ノート（静的Webアプリ版 0.3.1 / 父親オリジナル規則 2026-09-06）<br>
       20歳以上向け。入力データは外部へ送信されません。
     </footer>
   </main>
@@ -858,7 +868,12 @@ function start(env = {}) {
       el('p', `比較倍率：${threshold}倍（${threshold === 1.5 ? '標準' : '変更値'}）`, 'muted')
     );
     if (s.timeMismatch) {
-      summary.append(el('p', '更新時刻が異なるオッズを、確認のうえ計算した予想です。', 'warning-box'));
+      const tc = historyStore.evaluateTimeDifference(s);
+      if (tc.status === 'minor') {
+        summary.append(el('p', tc.notice, 'notice-box'));
+      } else {
+        summary.append(el('p', `${tc.notice}（確認のうえ計算）`, 'warning-box'));
+      }
     }
     if (saved) {
       summary.append(el('p', '保存した予想を表示しています（現在のオッズではありません）。', 'saved-banner'));
@@ -953,9 +968,11 @@ function start(env = {}) {
       const card = el('div', undefined, 'history-card');
       const openBtn = el('button', undefined, 'history-open-btn');
       openBtn.type = 'button';
+      const tc = historyStore.evaluateTimeDifference(s);
+      const timeNote = s.timeMismatch ? (tc.diffMinutes !== null ? `（${tc.diffMinutes}分差）` : '（時刻差あり）') : '';
       openBtn.append(
         el('span', `${s.date} ${s.venue}${s.raceNumber}R（①${f.formationOne.length}点 ／ ②${f.formationTwo.length}点）`, 'history-title'),
-        el('span', `${historyStore.formatOddsTimes(s)} ／ 比較倍率 ${item.comparisonThreshold}倍`, 'history-meta')
+        el('span', `${historyStore.formatOddsTimes(s)}${timeNote} ／ 比較倍率 ${item.comparisonThreshold}倍`, 'history-meta')
       );
       openBtn.onclick = () => {
         $('#confirm').hidden = true;
@@ -996,27 +1013,32 @@ function start(env = {}) {
     });
   }
 
-  function executeCalculation(snapshot, confirmed = false) {
+  function executeCalculation(snapshot, confirmed = false, timeCheck = null) {
     const data = parser.calculate(snapshot, $('#threshold').value, confirmed);
+    const tc = timeCheck || historyStore.evaluateTimeDifference(snapshot);
     const savedRes = historyStore.addHistoryEntry(storage, historyList, data);
+    const diffSuffix = tc.status === 'minor' ? `（${tc.notice}）` : '';
     if (savedRes.ok) {
       historyList = savedRes.list;
       renderHistory();
       renderResult(data, { saved: false, entryId: savedRes.entry.id });
-      setStatus(`${data.snapshot.date} ${data.snapshot.venue}${data.snapshot.raceNumber}R の計算が完了し、履歴に保存しました。`);
+      setStatus(`${data.snapshot.date} ${data.snapshot.venue}${data.snapshot.raceNumber}R の計算が完了し、履歴に保存しました。${diffSuffix}`);
     } else {
       renderResult(data, { saved: false, entryId: null });
-      setStatus(`計算が完了しました（${savedRes.error}）`, true);
+      setStatus(`計算が完了しました（${savedRes.error}）${diffSuffix}`, true);
     }
     $('#confirm').hidden = true;
     pending = null;
     $('#result-section').scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   }
 
-  function showTimeConfirmation(snapshot) {
+  function showTimeConfirmation(snapshot, timeCheck) {
     pending = snapshot;
     $('#identity').textContent = `${snapshot.date} ${snapshot.venue}${snapshot.raceNumber}R（${snapshot.raceMaxHorseCount}頭）`;
     $('#times').textContent = historyStore.formatOddsTimes(snapshot);
+    $('#mismatch').textContent = timeCheck.status === 'mixed'
+      ? `${timeCheck.notice}。片方が最終オッズのため自動で計算せず停止しました。このまま計算するか、同じ時点のオッズをコピーし直してください。`
+      : `${timeCheck.notice}（${historyStore.AUTO_TOLERANCE_MINUTES}分を超える差のため停止しました）。このまま計算するか、同じ時点のオッズをコピーし直してください。`;
     const body = $('#parsed');
     body.replaceChildren();
     snapshot.horses.forEach(h => {
@@ -1031,7 +1053,7 @@ function start(env = {}) {
       body.append(tr);
     });
     $('#confirm').hidden = false;
-    setStatus('単勝・複勝と馬連で更新時刻が異なります。確認カードを見て判断してください。', true);
+    setStatus(`${timeCheck.notice}。下の確認カードで続行するか、コピーし直してください。`, true);
     $('#confirm').scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   }
 
@@ -1041,10 +1063,11 @@ function start(env = {}) {
     try {
       const snapshot = parser.parsePair($('#win').value, $('#pair').value);
       setStepBadge('#pair-state', `照合OK：${snapshot.date} ${snapshot.venue}${snapshot.raceNumber}R（馬連 ${snapshot.oddsTimes.quinella}）`, 'is-ok');
-      if (snapshot.timeMismatch) {
-        showTimeConfirmation(snapshot);
+      const timeCheck = historyStore.evaluateTimeDifference(snapshot);
+      if (timeCheck.autoCalculate) {
+        executeCalculation(snapshot, snapshot.timeMismatch, timeCheck);
       } else {
-        executeCalculation(snapshot, false);
+        showTimeConfirmation(snapshot, timeCheck);
       }
     } catch (e) {
       pending = null;
@@ -2047,6 +2070,41 @@ module.exports = { buildFormationOne, buildFormationTwo };
 
 const STORAGE_KEY = 'father-keiba-web-history-v1';
 const MAX_HISTORY = 50;
+const AUTO_TOLERANCE_MINUTES = 5;
+
+function parseClockMinutes(label) {
+  if (typeof label !== 'string') return null;
+  const match = label.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return null;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
+
+function evaluateTimeDifference(snapshot, toleranceMinutes = AUTO_TOLERANCE_MINUTES) {
+  if (!snapshot || !snapshot.timeMismatch) {
+    return { status: 'match', diffMinutes: 0, autoCalculate: true, notice: null };
+  }
+  const winTime = snapshot.oddsTimes?.win || '不明';
+  const pairTime = snapshot.oddsTimes?.quinella || '不明';
+  const winMin = parseClockMinutes(winTime);
+  const pairMin = parseClockMinutes(pairTime);
+  if (winMin !== null && pairMin !== null) {
+    const diffMinutes = Math.abs(winMin - pairMin);
+    const notice = `更新時刻に${diffMinutes}分の差があります（単勝・複勝 ${winTime} ／ 馬連 ${pairTime}）`;
+    if (diffMinutes <= toleranceMinutes) {
+      return { status: 'minor', diffMinutes, autoCalculate: true, notice };
+    }
+    return { status: 'major', diffMinutes, autoCalculate: false, notice };
+  }
+  return {
+    status: 'mixed',
+    diffMinutes: null,
+    autoCalculate: false,
+    notice: `更新時刻が異なります（単勝・複勝 ${winTime} ／ 馬連 ${pairTime}）`
+  };
+}
 
 function isValidEntry(item) {
   return Boolean(
@@ -2157,7 +2215,8 @@ function formatResultText(data) {
     `比較倍率：${threshold}倍（${threshold === 1.5 ? '標準' : '変更値'}）`
   ];
   if (s.timeMismatch) {
-    lines.push('※更新時刻が異なるオッズを確認のうえ計算');
+    const tc = evaluateTimeDifference(s);
+    lines.push(tc.status === 'minor' ? `※${tc.notice}` : `※${tc.notice}（確認のうえ計算）`);
   }
   [f.formationOne, f.formationTwo].forEach((bets, i) => {
     const title = i === 0 ? '① 1番人気を軸にする（3連複）' : '② 上位4頭と馬連穴馬（3連複）';
@@ -2196,6 +2255,9 @@ function formatResultText(data) {
 module.exports = {
   STORAGE_KEY,
   MAX_HISTORY,
+  AUTO_TOLERANCE_MINUTES,
+  parseClockMinutes,
+  evaluateTimeDifference,
   isValidEntry,
   loadHistory,
   saveHistory,
