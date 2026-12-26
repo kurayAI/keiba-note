@@ -1,0 +1,2210 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#145d49">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="父の競馬ノート">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>父の競馬ノート｜3連複フォーメーション計算</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --primary: #145d49;
+      --primary-dark: #0e4334;
+      --primary-soft: #e4f2ec;
+      --bg: #f4f6f2;
+      --surface: #ffffff;
+      --ink: #142620;
+      --muted: #384e46;
+      --border: #b8c9c1;
+      --border-soft: #d5e0da;
+      --hole-bg: #fff1dc;
+      --hole-ink: #8a3b08;
+      --hole-border: #c96a1b;
+      --warn-bg: #fff4e5;
+      --warn-border: #c25512;
+      --warn-ink: #7d2c08;
+      --danger-ink: #992218;
+      --danger-border: #c9473c;
+      --focus: #d98218;
+    }
+    * { box-sizing: border-box; }
+    html { font-size: 19px; }
+    @media (min-width: 600px) {
+      html { font-size: 20px; }
+    }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic UI', sans-serif;
+      font-size: 1rem;
+      line-height: 1.7;
+      color: var(--ink);
+      background: var(--bg);
+      -webkit-text-size-adjust: 100%;
+    }
+    [hidden] { display: none !important; }
+
+    /* ヘッダー */
+    .app-header {
+      background: var(--primary);
+      color: #ffffff;
+      padding: 22px 16px 24px;
+    }
+    .header-inner {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .header-kicker {
+      margin: 0 0 4px;
+      font-size: 0.82rem;
+      letter-spacing: 0.03em;
+      color: #dcf0e8;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.45rem;
+      line-height: 1.3;
+    }
+    .header-sub {
+      margin: 0;
+      font-size: 0.92rem;
+      color: #eaf6f1;
+    }
+
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 18px 14px 64px;
+    }
+
+    /* カード共通 */
+    .card {
+      background: var(--surface);
+      border: 2px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 20px 18px;
+      margin: 0 0 18px;
+    }
+    .card-highlight {
+      border-color: var(--primary);
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.18rem;
+      line-height: 1.4;
+      color: var(--ink);
+    }
+    h3 {
+      margin: 0 0 10px;
+      font-size: 1.05rem;
+      line-height: 1.4;
+    }
+    p { margin: 8px 0; }
+    .muted {
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    /* ステップ見出し */
+    .step-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .step-num {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      background: var(--primary);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 1.1rem;
+    }
+    .step-title {
+      margin: 0;
+      font-size: 1.12rem;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+    .step-badge {
+      display: inline-block;
+      margin: 6px 0 10px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      background: #eef2ef;
+      color: var(--muted);
+    }
+    .step-badge.is-ok {
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      border: 1px solid var(--primary);
+    }
+    .step-badge.is-err {
+      background: var(--warn-bg);
+      color: var(--warn-ink);
+      border: 1px solid var(--warn-border);
+    }
+
+    /* フォーム要素・ボタン（幅100%・最小高さ56px・縦積み間隔14px） */
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 14px;
+    }
+    button,
+    .btn-link {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 56px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font: inherit;
+      font-weight: 700;
+      text-align: center;
+      text-decoration: none;
+      cursor: pointer;
+      border: 2px solid transparent;
+      line-height: 1.35;
+      margin: 0;
+      touch-action: manipulation;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+    .btn-primary:active { background: var(--primary-dark); }
+    .btn-secondary {
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      border-color: var(--primary);
+    }
+    .btn-outline {
+      background: #ffffff;
+      color: var(--ink);
+      border-color: var(--border);
+    }
+    .btn-danger {
+      background: #ffffff;
+      color: var(--danger-ink);
+      border-color: var(--danger-border);
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    button:focus-visible,
+    .btn-link:focus-visible,
+    textarea:focus-visible,
+    input:focus-visible,
+    summary:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    label.field-label {
+      display: block;
+      font-weight: 700;
+      margin: 12px 0 6px;
+      font-size: 0.94rem;
+    }
+    textarea,
+    input[type="number"],
+    input[type="password"] {
+      display: block;
+      width: 100%;
+      font: inherit;
+      color: var(--ink);
+      background: #ffffff;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    textarea {
+      min-height: 96px;
+      font-size: 0.88rem;
+      line-height: 1.5;
+      resize: vertical;
+    }
+    input[type="number"],
+    input[type="password"] {
+      min-height: 56px;
+      font-size: 1.1rem;
+    }
+
+    /* ステータス・警告 */
+    .status-box {
+      display: block;
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: #eef4f0;
+      border-left: 6px solid var(--primary);
+      color: var(--ink);
+      font-weight: 700;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .status-box.is-warn {
+      background: var(--warn-bg);
+      border-left-color: var(--warn-border);
+      color: var(--warn-ink);
+    }
+    .warning-box {
+      background: var(--warn-bg);
+      border: 2px solid var(--warn-border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      color: var(--warn-ink);
+      font-weight: 700;
+      margin: 12px 0;
+    }
+    .saved-banner {
+      background: #fff6db;
+      border: 2px solid #c9921e;
+      border-radius: 10px;
+      padding: 10px 14px;
+      color: #5e3f05;
+      font-weight: 700;
+      font-size: 0.92rem;
+      margin: 10px 0;
+    }
+
+    /* 馬番バッジ（最小 44×44px・太字 20px・軸/相手/穴で色分け） */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      margin: 10px 0 4px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      border: 2px solid transparent;
+    }
+    .legend-dot.axis { background: var(--primary); border-color: var(--primary-dark); }
+    .legend-dot.partner { background: var(--primary-soft); border-color: var(--primary); }
+    .legend-dot.hole { background: var(--hole-bg); border-color: var(--hole-border); }
+
+    .col-block {
+      padding: 10px 0;
+      border-top: 1px solid var(--border-soft);
+    }
+    .col-block:first-of-type { border-top: 0; }
+    .col-label {
+      margin: 0 0 8px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--muted);
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 4px 10px;
+      border-radius: 10px;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      border: 2px solid transparent;
+    }
+    .badge-axis {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary-dark);
+    }
+    .badge-partner {
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      border-color: var(--primary);
+    }
+    .badge-hole {
+      background: var(--hole-bg);
+      color: var(--hole-ink);
+      border-color: var(--hole-border);
+    }
+    .badge-empty {
+      font-size: 0.95rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .total-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      background: var(--bg);
+      border-radius: 10px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 折りたたみ */
+    details {
+      margin-top: 14px;
+    }
+    details.card {
+      margin-top: 0;
+      margin-bottom: 18px;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      list-style: none;
+      padding: 6px 0;
+    }
+    summary::-webkit-details-marker {
+      display: none;
+    }
+    summary::before {
+      content: '▶';
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      flex: 0 0 auto;
+      border-radius: 6px;
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      font-size: 0.78rem;
+      line-height: 1;
+    }
+    details[open] > summary::before {
+      content: '▼';
+      background: var(--primary);
+      color: #ffffff;
+    }
+    .bets-list {
+      columns: 2;
+      column-gap: 16px;
+      padding-left: 26px;
+      margin: 10px 0 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .bets-list li {
+      break-inside: avoid;
+      margin: 6px 0;
+      font-weight: 700;
+    }
+    @media (max-width: 359px) {
+      .bets-list { columns: 1; }
+    }
+
+    /* 表・判定理由 */
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 10px;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 0.85rem;
+    }
+    th, td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border-soft);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { background: #eef4f0; }
+    .horse-row {
+      padding: 10px 0;
+      border-top: 1px solid var(--border-soft);
+      font-size: 0.92rem;
+    }
+    .horse-row:first-of-type { border-top: 0; }
+
+    /* 履歴一覧 */
+    .history-card {
+      border: 2px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 14px;
+      background: #fafcf9;
+    }
+    .history-open-btn {
+      justify-content: flex-start;
+      text-align: left;
+      background: #ffffff;
+      color: var(--ink);
+      border-color: var(--primary);
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 14px 16px;
+    }
+    .history-title {
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+    }
+    .history-meta {
+      font-size: 0.84rem;
+      font-weight: 400;
+      color: var(--muted);
+    }
+    .history-delete summary {
+      font-size: 0.88rem;
+      color: var(--danger-ink);
+      min-height: 44px;
+    }
+    .history-delete summary::before {
+      background: #fdeceb;
+      color: var(--danger-ink);
+    }
+    .history-delete[open] > summary::before {
+      background: var(--danger-border);
+      color: #ffffff;
+    }
+
+    /* パスコードゲート（将来のnote販売用・既定OFF） */
+    .passcode-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(20, 38, 32, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .passcode-card {
+      width: 100%;
+      max-width: 440px;
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 24px 20px;
+      border: 2px solid var(--primary);
+    }
+
+    footer {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-soft);
+      color: var(--muted);
+      font-size: 0.84rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <!-- 簡易パスコードゲート（ACCESS_CONFIG.requirePasscode = true 時のみ有効化） -->
+  <div id="passcode-overlay" class="passcode-overlay" role="dialog" aria-modal="true" aria-labelledby="passcode-title" hidden>
+    <div class="passcode-card">
+      <h2 id="passcode-title">アクセスコード入力</h2>
+      <p class="muted">ご案内したコードを入力して開いてください。</p>
+      <form id="passcode-form" autocomplete="off" novalidate>
+        <label class="field-label" for="passcode-input">パスコード</label>
+        <input id="passcode-input" type="password" inputmode="numeric" autocomplete="off" placeholder="コードを入力">
+        <p id="passcode-error" class="warning-box" role="alert" hidden></p>
+        <div class="stack">
+          <button id="passcode-submit" type="submit" class="btn-primary">開く</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <p class="header-kicker">父の考え方を、手元でそのまま計算</p>
+      <h1>父の競馬ノート</h1>
+      <p class="header-sub">JRAのオッズを2回貼り付けるだけで、3連複の買い目を整理します。</p>
+    </div>
+  </header>
+
+  <main>
+    <details class="card">
+      <summary>初めて使うとき（かんたん手順）</summary>
+      <ol>
+        <li>下の「JRAを開く」から、見たいレースの<strong>「単勝・複勝（馬番順）」</strong>を開きます。</li>
+        <li>画面の文字を長押し → <strong>「すべて選択」→「コピー」</strong>します（PCは Ctrl+A → Ctrl+C）。</li>
+        <li>この画面へ戻り、ステップ1の<strong>「① 単勝・複勝を貼り付ける」</strong>を押します。</li>
+        <li>同じレースの<strong>「馬連（馬番順）」</strong>も全選択してコピーし、ステップ2の<strong>「② 馬連を貼り付ける」</strong>を押します。</li>
+      </ol>
+      <p class="muted">※入力したデータは外部へ送信されません。スマホやPCの中だけで計算し、予想履歴も端末内に保存されます。</p>
+    </details>
+
+    <!-- 準備：JRAを開く -->
+    <section class="card">
+      <div class="step-head">
+        <span class="step-num" aria-hidden="true">準備</span>
+        <h2 class="step-title">JRAのオッズ画面を開く</h2>
+      </div>
+      <p class="muted">レースの「単勝・複勝」と「馬連」を<strong>馬番順</strong>で開いて使います。</p>
+      <div class="stack">
+        <a class="btn-link btn-secondary" href="https://www.jra.go.jp/" target="_blank" rel="noopener noreferrer">JRAのサイトを別タブで開く ↗</a>
+      </div>
+    </section>
+
+    <!-- ステップ1：単勝・複勝 -->
+    <section class="card" id="step-win">
+      <div class="step-head">
+        <span class="step-num" aria-hidden="true">1</span>
+        <h2 class="step-title">「単勝・複勝（馬番順）」を貼る</h2>
+      </div>
+      <p>JRAの単勝・複勝画面を全選択してコピーしたら、下のボタンを押してください。</p>
+      <div id="win-state" class="step-badge">まだ貼り付けられていません</div>
+      <div class="stack">
+        <button id="paste-win" type="button" class="btn-primary">① 単勝・複勝を貼り付ける</button>
+      </div>
+      <label class="field-label" for="win">うまく貼れないときは、下の枠を長押しして「貼り付け」</label>
+      <textarea id="win" placeholder="ここに単勝・複勝（馬番順）のコピーが入ります" spellcheck="false"></textarea>
+    </section>
+
+    <!-- ステップ2：馬連 -->
+    <section class="card" id="step-pair">
+      <div class="step-head">
+        <span class="step-num" aria-hidden="true">2</span>
+        <h2 class="step-title">「馬連（馬番順）」を貼る</h2>
+      </div>
+      <p>同じレースの馬連画面を全選択してコピーしたら、下のボタンを押してください。両方そろうと自動で計算します。</p>
+      <div id="pair-state" class="step-badge">まだ貼り付けられていません</div>
+      <div class="stack">
+        <button id="paste-pair" type="button" class="btn-primary">② 馬連を貼り付ける</button>
+      </div>
+      <label class="field-label" for="pair">うまく貼れないときは、下の枠を長押しして「貼り付け」</label>
+      <textarea id="pair" placeholder="ここに同じレースの馬連（馬番順）のコピーが入ります" spellcheck="false"></textarea>
+
+      <!-- 比較倍率設定（初期閉じ） -->
+      <details id="settings-box">
+        <summary>比較倍率の設定（標準 1.5倍）</summary>
+        <p class="muted">父の標準は 1.5倍 です。通常はそのまま変更せずに使います。</p>
+        <label class="field-label" for="threshold">比較倍率（単勝・複勝・馬連に共通）</label>
+        <input id="threshold" type="number" min="0.000001" step="any" inputmode="decimal" value="1.5">
+        <div class="stack">
+          <button id="reset-threshold" type="button" class="btn-outline">標準の 1.5倍 に戻す</button>
+        </div>
+      </details>
+
+      <div class="stack">
+        <button id="import" type="button" class="btn-primary">確認して計算する</button>
+        <button id="clear-inputs" type="button" class="btn-outline">入力を消して別のレースへ</button>
+      </div>
+
+      <output id="status" class="status-box" aria-live="polite">① 単勝・複勝 と ② 馬連 を貼り付けてください。</output>
+    </section>
+
+    <!-- 時刻不一致時の明示確認カード（安全停止条件） -->
+    <section id="confirm" class="card card-highlight" hidden>
+      <h2>オッズの時刻を確認してください</h2>
+      <p id="identity"></p>
+      <p id="times"></p>
+      <p id="mismatch" class="warning-box">単勝・複勝と馬連で更新時刻が異なります。同じ時点のオッズではありません。この組み合わせで計算する場合だけ下のボタンを押してください。</p>
+      <details>
+        <summary>読み取ったオッズ一覧を見る</summary>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>馬番</th><th>馬名</th><th>単勝</th><th>複勝</th><th>流し馬連</th></tr>
+            </thead>
+            <tbody id="parsed"></tbody>
+          </table>
+        </div>
+      </details>
+      <div class="stack">
+        <button id="calculate" type="button" class="btn-primary">時刻の違いを確認して計算する</button>
+        <button id="cancel-confirm" type="button" class="btn-outline">計算せず戻る</button>
+      </div>
+    </section>
+
+    <!-- 計算結果エリア -->
+    <section id="result-section" hidden>
+      <div id="result"></div>
+      <div class="card">
+        <div class="stack" style="margin-top:0">
+          <button id="copy-result" type="button" class="btn-primary">結果をコピーする（LINE・メモ用）</button>
+          <button id="next-race" type="button" class="btn-secondary">別のレースを予想する</button>
+        </div>
+        <textarea id="result-text" aria-label="コピー用の結果テキスト" readonly hidden style="margin-top:14px;min-height:160px;"></textarea>
+      </div>
+    </section>
+
+    <!-- 端末内履歴保存エリア（localStorage） -->
+    <section id="history-section" class="card">
+      <h2 id="history-heading">保存した予想</h2>
+      <p class="muted">計算した予想はこの端末のブラウザに自動で保存されます。タップすると結果を見返せます。</p>
+      <div id="history-list"></div>
+    </section>
+
+    <details class="card">
+      <summary>父の考え方・ご利用上の注意</summary>
+      <p>単勝・複勝の下限・単勝1番人気からの流し馬連を、それぞれ別々に比較します。取消馬と、単勝100倍超・複勝下限10倍以上・馬連150倍以上を事前に除外します。</p>
+      <p>オッズ順の上位4頭を残し、5頭目から「次のオッズ÷現在のオッズ」が比較倍率（標準1.5倍）以上なら現在の馬を残します。最後の馬は残します。穴候補は「10倍以下の頭数×3」の順位とその前後です（中心が最大頭数を超える場合は穴候補なし）。馬連の流し軸は別枠で残します。</p>
+      <p>①は単勝1番人気1頭軸、2列目は人気2〜4位、3列目はその3頭と馬連穴候補。②は上位4頭から異なる2頭と馬連穴候補1頭です。重複と同じ馬を含む買い目は除きます。</p>
+      <p class="muted">本ツールはJRA非公式の計算補助ツールです。馬券の購入・投票機能はありません。的中や利益を保証するものではなく、JRAサイト仕様変更への継続追従は含みません。</p>
+    </details>
+
+    <footer>
+      父の競馬ノート（静的Webアプリ版 0.3.0 / 父親オリジナル規則 2026-09-06）<br>
+      20歳以上向け。入力データは外部へ送信されません。
+    </footer>
+  </main>
+
+  <script>(()=>{const factories={"browser-import/app.js":function(module,exports,require){
+'use strict';
+
+const parser = require('./parser');
+const historyStore = require('./history');
+
+// 将来のnote販売用・簡易アクセスゲート設定（テスト完了後に必要時のみ true へ切替）
+const ACCESS_CONFIG = {
+  requirePasscode: false,
+  passcode: '',
+  storageKey: 'father-keiba-web-unlocked-v1'
+};
+
+function start(env = {}) {
+  const doc = env.document || document;
+  const win = env.window || globalThis;
+  const storage = env.storage !== undefined ? env.storage : (() => {
+    try { return win.localStorage; } catch { return null; }
+  })();
+  const clipboard = env.clipboard !== undefined ? env.clipboard : (win.navigator?.clipboard || null);
+
+  const $ = selector => doc.querySelector(selector);
+  const el = (tag, text, cls) => {
+    const node = doc.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
+
+  let pending = null;
+  let outputText = '';
+  let currentEntryId = null;
+  let historyList = historyStore.loadHistory(storage);
+
+  function setStatus(message, warn = false) {
+    const box = $('#status');
+    box.textContent = message;
+    box.className = warn ? 'status-box is-warn' : 'status-box';
+  }
+
+  function setStepBadge(selector, text, state = '') {
+    const badge = $(selector);
+    if (!badge) return;
+    badge.textContent = text;
+    badge.className = state ? `step-badge ${state}` : 'step-badge';
+  }
+
+  function initPasscodeGate() {
+    const overlay = $('#passcode-overlay');
+    if (!overlay || !ACCESS_CONFIG.requirePasscode || !ACCESS_CONFIG.passcode) return;
+    let unlocked = false;
+    try {
+      unlocked = Boolean(storage && storage.getItem(ACCESS_CONFIG.storageKey) === `ok:${ACCESS_CONFIG.passcode}`);
+    } catch {
+      unlocked = false;
+    }
+    if (unlocked) return;
+    overlay.hidden = false;
+    const form = $('#passcode-form');
+    const input = $('#passcode-input');
+    const err = $('#passcode-error');
+    form.onsubmit = event => {
+      event.preventDefault();
+      if (String(input.value || '').trim() === ACCESS_CONFIG.passcode) {
+        try { storage?.setItem(ACCESS_CONFIG.storageKey, `ok:${ACCESS_CONFIG.passcode}`); } catch {}
+        err.hidden = true;
+        overlay.hidden = true;
+      } else {
+        err.textContent = 'パスコードが一致しません。ご案内したコードをご確認ください。';
+        err.hidden = false;
+      }
+    };
+  }
+
+  function updateWinBadge() {
+    const raw = $('#win').value;
+    if (!raw.trim()) {
+      setStepBadge('#win-state', 'まだ貼り付けられていません');
+      return false;
+    }
+    try {
+      const w = parser.parseWin(raw);
+      setStepBadge('#win-state', `読取OK：${w.date} ${w.venue}${w.raceNumber}R（${w.raceMaxHorseCount}頭・${w.time}）`, 'is-ok');
+      return true;
+    } catch (e) {
+      setStepBadge('#win-state', `未確定：${e.message}`, 'is-err');
+      return false;
+    }
+  }
+
+  function updatePairBadge() {
+    const raw = $('#pair').value;
+    if (!raw.trim()) {
+      setStepBadge('#pair-state', 'まだ貼り付けられていません');
+      return false;
+    }
+    if (!$('#win').value.trim()) {
+      setStepBadge('#pair-state', '貼り付け済み（① 単勝・複勝も貼り付けてください）', 'is-ok');
+      return true;
+    }
+    try {
+      const s = parser.parsePair($('#win').value, raw);
+      setStepBadge('#pair-state', `照合OK：${s.date} ${s.venue}${s.raceNumber}R（馬連 ${s.oddsTimes.quinella}）`, 'is-ok');
+      return true;
+    } catch (e) {
+      setStepBadge('#pair-state', `確認が必要：${e.message}`, 'is-err');
+      return false;
+    }
+  }
+
+  function clearResultArea() {
+    outputText = '';
+    currentEntryId = null;
+    $('#result').replaceChildren();
+    $('#result-section').hidden = true;
+    $('#result-text').hidden = true;
+    $('#result-text').value = '';
+  }
+
+  function invalidatePending() {
+    pending = null;
+    $('#confirm').hidden = true;
+    clearResultArea();
+  }
+
+  function buildOddsTable(snapshot) {
+    const wrap = el('div', undefined, 'table-wrap');
+    const table = el('table');
+    const thead = el('thead');
+    const hr = el('tr');
+    ['馬番', '馬名', '単勝', '複勝', '流し馬連'].forEach(label => hr.append(el('th', label)));
+    thead.append(hr);
+    const tbody = el('tbody');
+    snapshot.horses.forEach(h => {
+      const tr = el('tr');
+      const cells = [
+        h.horseNumber,
+        h.horseName,
+        h.status === '取消' ? '取消' : h.winOdds,
+        h.status === '取消' ? '取消' : `${h.placeOddsLower}～${h.placeOddsUpper}`,
+        h.status === '取消' ? '取消' : (h.quinellaOdds ?? '流し軸')
+      ];
+      cells.forEach(v => tr.append(el('td', String(v))));
+      tbody.append(tr);
+    });
+    table.append(thead, tbody);
+    wrap.append(table);
+    return wrap;
+  }
+
+  function makeBadgeRow(numbers, roleResolver) {
+    const row = el('div', undefined, 'badge-row');
+    if (!numbers || !numbers.length) {
+      row.append(el('span', '該当なし', 'badge-empty'));
+      return row;
+    }
+    numbers.forEach(n => {
+      const role = roleResolver(n);
+      row.append(el('span', String(n), `badge badge-${role}`));
+    });
+    return row;
+  }
+
+  function renderResult(data, { saved = false, entryId = null } = {}) {
+    const s = data.snapshot;
+    const r = data.result;
+    const f = r.formation;
+    const root = $('#result');
+    root.replaceChildren();
+    currentEntryId = entryId;
+    outputText = historyStore.formatResultText(data);
+
+    const threshold = Number(data.comparisonThreshold ?? 1.5);
+    const summary = el('section', undefined, 'card card-highlight');
+    summary.append(
+      el('h2', `${s.date} ${s.venue}${s.raceNumber}R（${s.raceMaxHorseCount}頭）`),
+      el('p', historyStore.formatOddsTimes(s)),
+      el('p', `比較倍率：${threshold}倍（${threshold === 1.5 ? '標準' : '変更値'}）`, 'muted')
+    );
+    if (s.timeMismatch) {
+      summary.append(el('p', '更新時刻が異なるオッズを、確認のうえ計算した予想です。', 'warning-box'));
+    }
+    if (saved) {
+      summary.append(el('p', '保存した予想を表示しています（現在のオッズではありません）。', 'saved-banner'));
+    }
+
+    const legend = el('div', undefined, 'legend');
+    [['axis', '1番人気（軸）'], ['partner', '単勝2〜4位（相手）'], ['hole', '馬連穴馬']].forEach(([cls, label]) => {
+      const item = el('span', undefined, 'legend-item');
+      item.append(el('span', undefined, `legend-dot ${cls}`), doc.createTextNode(label));
+      legend.append(item);
+    });
+    summary.append(legend);
+    root.append(summary);
+
+    const fav = f.winFavoriteHorseNumber;
+    const holeSet = new Set(f.quinellaHoleHorseNumbers);
+    const partners = f.winPopularityTopFour.slice(1);
+    const columns = [
+      [[fav], partners, [...new Set([...partners, ...f.quinellaHoleHorseNumbers])]],
+      [f.winPopularityTopFour, f.winPopularityTopFour, f.quinellaHoleHorseNumbers]
+    ];
+    const roleOf = n => (n === fav ? 'axis' : holeSet.has(n) ? 'hole' : 'partner');
+
+    [f.formationOne, f.formationTwo].forEach((bets, i) => {
+      const card = el('section', undefined, 'card');
+      card.append(el('h2', i === 0 ? '① 1番人気を軸にする（3連複）' : '② 上位4頭と馬連穴馬（3連複）'));
+      columns[i].forEach((nums, j) => {
+        const block = el('div', undefined, 'col-block');
+        block.append(el('p', `${j + 1}列目`, 'col-label'), makeBadgeRow(nums, roleOf));
+        card.append(block);
+      });
+      card.append(el('div', `合計 ${bets.length}点（各100円なら ${(bets.length * 100).toLocaleString('ja-JP')}円）`, 'total-box'));
+      if (!bets.length) {
+        card.append(el('p', 'この条件で成立する買い目はありません。', 'muted'));
+      }
+      const detail = el('details');
+      detail.append(el('summary', `買い目をすべて見る（${bets.length}点）`));
+      const list = el('ol', undefined, 'bets-list');
+      bets.forEach(b => list.append(el('li', b.join(' − '))));
+      detail.append(list);
+      card.append(detail);
+      root.append(card);
+    });
+
+    const oddsDetails = el('details', undefined, 'card');
+    oddsDetails.append(el('summary', '読み取ったオッズ一覧を見る'), buildOddsTable(s));
+    root.append(oddsDetails);
+
+    for (const [key, label, field] of [['win', '単勝', 'winOdds'], ['place', '複勝（下限）', 'placeOddsLower'], ['quinella', '流し馬連', 'quinellaOdds']]) {
+      const d = el('details', undefined, 'card');
+      d.append(el('summary', `${label}の判定理由を見る`));
+      const retainedNums = r[key].horses.filter(h => h.finallyRetained).map(h => h.horseNumber);
+      d.append(el('p', '残した馬', 'col-label'), makeBadgeRow(retainedNums, roleOf));
+      for (const h of r[key].horses) {
+        const reasons = [];
+        if (h.preExcluded) reasons.push(h.preExclusionReason === 'scratched' ? '出走取消' : 'オッズ上限除外');
+        if (h.fixedTopFour) reasons.push('上位4頭');
+        if (h.quinellaAxis) reasons.push('流し軸');
+        if (h.holeCandidate) reasons.push('穴候補');
+        if (h.lastHorseRetained) reasons.push('最終順位');
+        if (h.oddsComparison) {
+          const c = h.oddsComparison;
+          reasons.push(`${c.oddsB} ÷ ${c.oddsA} = ${c.ratio.toFixed(4)}（${c.retained ? '残す' : '除外'}）`);
+        }
+        const row = el('div', undefined, 'horse-row');
+        row.append(
+          el('strong', `${h.horseNumber}番 ${h.horseName}：${h.finallyRetained ? '残す' : '除外'}`),
+          el('p', `オッズ ${h[field] ?? '—'}倍 ／ ${reasons.join('・')}`, 'muted')
+        );
+        d.append(row);
+      }
+      root.append(d);
+    }
+
+    $('#result-section').hidden = false;
+    $('#result-text').hidden = true;
+    $('#result-text').value = '';
+  }
+
+  function renderHistory() {
+    const heading = $('#history-heading');
+    const root = $('#history-list');
+    heading.textContent = historyList.length ? `保存した予想（${historyList.length}件）` : '保存した予想';
+    root.replaceChildren();
+    if (!historyList.length) {
+      root.append(el('p', 'まだ保存した予想はありません。計算すると自動でここに残ります。', 'muted'));
+      return;
+    }
+    historyList.forEach(item => {
+      const s = item.snapshot;
+      const f = item.result.formation;
+      const card = el('div', undefined, 'history-card');
+      const openBtn = el('button', undefined, 'history-open-btn');
+      openBtn.type = 'button';
+      openBtn.append(
+        el('span', `${s.date} ${s.venue}${s.raceNumber}R（①${f.formationOne.length}点 ／ ②${f.formationTwo.length}点）`, 'history-title'),
+        el('span', `${historyStore.formatOddsTimes(s)} ／ 比較倍率 ${item.comparisonThreshold}倍`, 'history-meta')
+      );
+      openBtn.onclick = () => {
+        $('#confirm').hidden = true;
+        pending = null;
+        renderResult(item, { saved: true, entryId: item.id });
+        setStatus(`${s.date} ${s.venue}${s.raceNumber}R の保存済み予想を表示しています。`);
+        $('#result-section').scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      };
+
+      const removal = el('details', undefined, 'history-delete');
+      removal.append(
+        el('summary', 'この予想を削除'),
+        el('p', `${s.date} ${s.venue}${s.raceNumber}R の履歴を1件削除します。元に戻せません。`, 'muted')
+      );
+      const actionStack = el('div', undefined, 'stack');
+      const yes = el('button', '本当にこの1件を削除する', 'btn-danger');
+      yes.type = 'button';
+      const no = el('button', 'やめる（削除しない）', 'btn-outline');
+      no.type = 'button';
+      no.onclick = () => { removal.open = false; };
+      yes.onclick = () => {
+        const res = historyStore.deleteHistoryEntry(storage, historyList, item.id);
+        if (!res.ok) {
+          setStatus(res.error, true);
+          return;
+        }
+        historyList = res.list;
+        if (currentEntryId === item.id) {
+          clearResultArea();
+        }
+        renderHistory();
+        setStatus(`${s.date} ${s.venue}${s.raceNumber}R の履歴を1件削除しました。`);
+      };
+      actionStack.append(yes, no);
+      removal.append(actionStack);
+      card.append(openBtn, removal);
+      root.append(card);
+    });
+  }
+
+  function executeCalculation(snapshot, confirmed = false) {
+    const data = parser.calculate(snapshot, $('#threshold').value, confirmed);
+    const savedRes = historyStore.addHistoryEntry(storage, historyList, data);
+    if (savedRes.ok) {
+      historyList = savedRes.list;
+      renderHistory();
+      renderResult(data, { saved: false, entryId: savedRes.entry.id });
+      setStatus(`${data.snapshot.date} ${data.snapshot.venue}${data.snapshot.raceNumber}R の計算が完了し、履歴に保存しました。`);
+    } else {
+      renderResult(data, { saved: false, entryId: null });
+      setStatus(`計算が完了しました（${savedRes.error}）`, true);
+    }
+    $('#confirm').hidden = true;
+    pending = null;
+    $('#result-section').scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }
+
+  function showTimeConfirmation(snapshot) {
+    pending = snapshot;
+    $('#identity').textContent = `${snapshot.date} ${snapshot.venue}${snapshot.raceNumber}R（${snapshot.raceMaxHorseCount}頭）`;
+    $('#times').textContent = historyStore.formatOddsTimes(snapshot);
+    const body = $('#parsed');
+    body.replaceChildren();
+    snapshot.horses.forEach(h => {
+      const tr = el('tr');
+      [
+        h.horseNumber,
+        h.horseName,
+        h.status === '取消' ? '取消' : h.winOdds,
+        h.status === '取消' ? '取消' : `${h.placeOddsLower}～${h.placeOddsUpper}`,
+        h.status === '取消' ? '取消' : (h.quinellaOdds ?? '流し軸')
+      ].forEach(v => tr.append(el('td', String(v))));
+      body.append(tr);
+    });
+    $('#confirm').hidden = false;
+    setStatus('単勝・複勝と馬連で更新時刻が異なります。確認カードを見て判断してください。', true);
+    $('#confirm').scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }
+
+  function runImportAndCalculate() {
+    invalidatePending();
+    updateWinBadge();
+    try {
+      const snapshot = parser.parsePair($('#win').value, $('#pair').value);
+      setStepBadge('#pair-state', `照合OK：${snapshot.date} ${snapshot.venue}${snapshot.raceNumber}R（馬連 ${snapshot.oddsTimes.quinella}）`, 'is-ok');
+      if (snapshot.timeMismatch) {
+        showTimeConfirmation(snapshot);
+      } else {
+        executeCalculation(snapshot, false);
+      }
+    } catch (e) {
+      pending = null;
+      updatePairBadge();
+      setStatus(e.message, true);
+    }
+  }
+
+  async function pasteFromClipboard(targetSelector, stepLabel) {
+    const field = $(targetSelector);
+    if (!clipboard || typeof clipboard.readText !== 'function') {
+      field.focus();
+      setStatus(`このブラウザではボタン貼り付けが使えません。${stepLabel}の枠を長押しして「貼り付け」を押してください。`, true);
+      return;
+    }
+    try {
+      const text = await clipboard.readText();
+      if (!text || !text.trim()) {
+        field.focus();
+        setStatus(`コピーされた文字が空です。JRAで${stepLabel}の画面を「すべて選択」→「コピー」してから押してください。`, true);
+        return;
+      }
+      field.value = text;
+      invalidatePending();
+      if (targetSelector === '#win') {
+        const ok = updateWinBadge();
+        if (ok && $('#pair').value.trim()) {
+          runImportAndCalculate();
+        } else if (ok) {
+          setStatus('① 単勝・複勝を読み取りました。つぎに② 馬連（馬番順）をコピーして貼り付けてください。');
+          $('#step-pair').scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        } else {
+          setStatus('単勝・複勝の画面全体がコピーされているか確認してください。', true);
+        }
+      } else {
+        updatePairBadge();
+        if ($('#win').value.trim()) {
+          runImportAndCalculate();
+        } else {
+          setStatus('② 馬連を貼り付けました。つぎに① 単勝・複勝（馬番順）をコピーして貼り付けてください。');
+          $('#step-win').scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    } catch {
+      field.focus();
+      setStatus(`貼り付けの許可が得られませんでした。下の${stepLabel}の枠を長押しして「貼り付け」を押してください。`, true);
+    }
+  }
+
+  $('#paste-win').onclick = () => pasteFromClipboard('#win', '① 単勝・複勝');
+  $('#paste-pair').onclick = () => pasteFromClipboard('#pair', '② 馬連');
+
+  $('#win').addEventListener('input', () => {
+    invalidatePending();
+    const ok = updateWinBadge();
+    if ($('#pair').value.trim()) updatePairBadge();
+    setStatus(ok ? '① 単勝・複勝を読み取りました。② 馬連を貼り付けて「確認して計算する」を押してください。' : '貼り付けた内容を確認してから計算します。');
+  });
+
+  $('#pair').addEventListener('input', () => {
+    invalidatePending();
+    updatePairBadge();
+    setStatus('② 馬連を入力しました。「確認して計算する」を押してください。');
+  });
+
+  $('#threshold').addEventListener('input', () => {
+    invalidatePending();
+    setStatus('比較倍率を変更しました。「確認して計算する」を押して再計算してください。');
+  });
+
+  $('#reset-threshold').onclick = () => {
+    $('#threshold').value = '1.5';
+    invalidatePending();
+    setStatus('比較倍率を標準の 1.5倍 に戻しました。');
+  };
+
+  $('#import').onclick = () => runImportAndCalculate();
+
+  $('#calculate').onclick = () => {
+    if (!pending) return;
+    try {
+      executeCalculation(pending, true);
+    } catch (e) {
+      setStatus(e.message, true);
+    }
+  };
+
+  $('#cancel-confirm').onclick = () => {
+    pending = null;
+    $('#confirm').hidden = true;
+    setStatus('計算せず戻りました。同じ時刻のオッズをコピーし直してからお試しください。');
+  };
+
+  function clearInputsAndScroll() {
+    $('#win').value = '';
+    $('#pair').value = '';
+    invalidatePending();
+    updateWinBadge();
+    updatePairBadge();
+    setStatus('入力を消しました。新しいレースの ① 単勝・複勝 から貼り付けてください。');
+    $('#step-win').scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }
+
+  $('#clear-inputs').onclick = clearInputsAndScroll;
+  $('#next-race').onclick = clearInputsAndScroll;
+
+  $('#copy-result').onclick = async () => {
+    if (!outputText) return;
+    try {
+      if (!clipboard || typeof clipboard.writeText !== 'function') throw Error('no-clipboard');
+      await clipboard.writeText(outputText);
+      setStatus('結果をコピーしました。LINEやメモ帳にそのまま貼り付けできます。');
+    } catch {
+      const box = $('#result-text');
+      box.hidden = false;
+      box.value = outputText;
+      box.focus();
+      box.select();
+      setStatus('コピー用の文章を表示しました。枠内をコピーしてご利用ください。');
+    }
+  };
+
+  initPasscodeGate();
+  renderHistory();
+}
+
+module.exports = { start, ACCESS_CONFIG };
+
+},"browser-import/parser.js":function(module,exports,require){
+'use strict';
+const {positive,placeRange}=require('../android/jra-source');
+const engine=require('../domain/father-original/multiMethodEngine');
+function normalize(value){
+  if(typeof value!=='string' || !value.trim())throw Error('JRAの画面をコピーして貼り付けてください。');
+  if(value.length>200000)throw Error('貼り付けた文章が長すぎます。1画面ずつ貼り付けてください。');
+  return value.normalize('NFKC').replace(/\r\n?/g,'\n').replace(/[\u200b\ufeff]/g,'');
+}
+function metadata(text,title){
+  const compact=text.replace(/\s+/g,'');
+  const expression=new RegExp(title+'オッズ\\(馬番順\\)(\\d{4})年(\\d{1,2})月(\\d{1,2})日\\([^)]*\\)\\d+回(札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)\\d+日(\\d{1,2})レース','g');
+  const matches=[...compact.matchAll(expression)];
+  if(matches.length!==1)throw Error(`${title}の開催日・競馬場・レースを読み取れません。「馬番順」の画面を全選択してコピーしてください。`);
+  const [,y,m,d,venue,r]=matches[0];const date=`${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`;
+  if(!Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date || +r<1 || +r>12)throw Error('開催日・レース番号が不正です。');
+  const times=[...compact.matchAll(/(\d{1,2})時(\d{1,2})分(?:現在)?オッズ/g)];
+  let time;
+  if(times.length===1 && +times[0][1]<24 && +times[0][2]<60)time=times[0][1].padStart(2,'0')+':'+times[0][2].padStart(2,'0');
+  else if(times.length===0 && /^\s*最終オッズ\s*$/m.test(text))time='最終';
+  else throw Error('オッズ更新時刻を読み取れません。画面全体をコピーしてください。');
+  return {date,venue,raceNumber:+r,time};
+}
+function tableBody(text,title,footer){
+  const titles=[...text.matchAll(new RegExp(title+'オッズ\\s*\\(馬番順\\)','g'))];
+  if(!titles.length)throw Error('馬番順のオッズ画面ではありません。');
+  const start=titles.at(-1).index+titles.at(-1)[0].length;
+  const remainder=text.slice(start);const end=remainder.search(footer);
+  if(end<0)throw Error('表の末尾まで確認できません。画面全体を全選択してコピーし直してください。');
+  return remainder.slice(0,end).trim();
+}
+function parseWin(value){
+  const text=normalize(value);const meta=metadata(text,'単勝・複勝');
+  const body=tableBody(text,'単勝・複勝',/[・•]\s*単勝オッズ/);
+  const header=body.match(/枠\s+馬番\s+馬名\s+単勝\s+複勝[\s\S]*?調教師名/);
+  if(!header || body.slice(0,header.index).trim())throw Error('単勝・複勝表の見出しを読み取れません。');
+  const tokens=body.slice(header.index+header[0].length).trim().split(/\s+/);const horses=[];let i=0;
+  while(i<tokens.length){
+    if(/^枠[1-8]/.test(tokens[i]))i++;
+    const n=Number(tokens[i++]);const name=tokens[i++];
+    if(!Number.isInteger(n) || n!==horses.length+1 || n>18 || !name || /^\d/.test(name))throw Error('馬番が重複・欠落しているか、馬名を読み取れません。');
+    const sexAt=tokens.findIndex((v,j)=>j>=i && j<i+10 && /^(牡|牝|せん|騸)\d{1,2}$/.test(v));
+    if(sexAt<0)throw Error(`${n}番の行を読み取れません。画面全体をコピーし直してください。`);
+    const odds=tokens.slice(i,sexAt).join(' ');const horse={horseNumber:n,horseName:name,status:'出走'};
+    if(/取消|除外/.test(odds)){
+      if(!/^(?:(?:取消|除外|[-―—]+)\s*)+$/.test(odds))throw Error(`${n}番の取消表示を確認できません。`);
+      horse.status='取消';horse.sourceStatus=odds;
+    }else{
+      const match=odds.match(/^(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?\s*[～〜~\-−]\s*\d+(?:\.\d+)?)$/);
+      if(!match)throw Error(`${n}番の単勝・複勝を読み取れません。未発表のオッズは使えません。`);
+      horse.winOdds=positive(match[1]);const range=placeRange(match[2]);horse.placeOddsLower=range.low;horse.placeOddsUpper=range.high;
+    }
+    horses.push(horse);i=sexAt+1;
+    while(i<tokens.length && !/^(?:[1-9]|1[0-8])$/.test(tokens[i]) && !/^枠[1-8]/.test(tokens[i]))i++;
+  }
+  if(horses.length<3)throw Error('馬の情報が不足しています。表全体をコピーしてください。');
+  return {...meta,horses,raceMaxHorseCount:horses.length};
+}
+function parsePair(winText,pairText){
+  const win=parseWin(winText);const text=normalize(pairText);const pair=metadata(text,'馬連');
+  if(win.date!==pair.date || win.venue!==pair.venue || win.raceNumber!==pair.raceNumber)throw Error('単勝・複勝と馬連が別のレースです。同じレースをコピーしてください。');
+  const tokens=tableBody(text,'馬連',/[・•]\s*オッズの強調表示/).split(/\s+/);
+  const n=win.raceMaxHorseCount;const eligible=win.horses.filter(h=>h.status==='出走').sort((a,b)=>a.winOdds-b.winOdds || a.horseNumber-b.horseNumber);
+  if(!eligible.length)throw Error('出走馬がありません。');
+  const favorite=eligible[0].horseNumber;const partners=new Map();let i=0;
+  for(let a=1;a<n;a++){
+    if(tokens[i++]!==String(a))throw Error('馬連表の見出し・頭数が一致しません。馬番順の表全体をコピーしてください。');
+    for(let b=a+1;b<=n;b++){
+      if(tokens[i++]!==String(b))throw Error(`馬連${a}−${b}の位置を確認できません。表が途中で欠けている可能性があります。`);
+      const raw=tokens[i++];if(!raw || !/^(?:\d+(?:\.\d+)?|取消|除外|[-―—]+)$/.test(raw))throw Error(`馬連${a}−${b}を読み取れません。`);
+      if(a===favorite || b===favorite){
+        const other=a===favorite?b:a;
+        if(win.horses[other-1].status==='出走')partners.set(other,positive(raw));
+      }
+    }
+  }
+  if(i!==tokens.length)throw Error('単勝・複勝と馬連の頭数が一致しないか、表が重複しています。');
+  const horses=win.horses.map(h=>({...h,quinellaOdds:h.status==='取消' || h.horseNumber===favorite?null:partners.get(h.horseNumber)}));
+  if(horses.some(h=>h.status==='出走' && h.horseNumber!==favorite && !Number.isFinite(h.quinellaOdds)))throw Error('流し馬連が不足しています。');
+  return {source:'JRA（利用者によるコピー）',date:win.date,venue:win.venue,raceNumber:win.raceNumber,raceMaxHorseCount:n,horses,
+    headcountSource:'complete-win-rows-and-quinella-matrix',oddsTimes:{win:win.time,place:win.time,quinella:pair.time},timeMismatch:win.time!==pair.time,
+    oddsAsOf:win.time===pair.time?win.time:null,importedAt:new Date().toISOString(),ruleVersion:'father-original-2026-09-06'};
+}
+function calculate(snapshot,threshold=1.5,confirmed=false){
+  const comparisonThreshold=Number(threshold);
+  if(!Number.isFinite(comparisonThreshold) || comparisonThreshold<=0)throw Error('比較倍率は0より大きい数にしてください。');
+  if(snapshot.timeMismatch && !confirmed)throw Error('時刻の違いを確認してください。');
+  const result=engine.runAllMethods(snapshot.horses,snapshot.raceMaxHorseCount,{oddsComparisonThreshold:comparisonThreshold});
+  if(!result.success)throw Error('この入力では計算できません。');
+  return {snapshot:{...snapshot,...(snapshot.timeMismatch?{timeMismatchConfirmedAt:new Date().toISOString()}:{})},result,comparisonThreshold};
+}
+module.exports={parseWin,parsePair,calculate};
+
+},"android/jra-source.js":function(module,exports,require){
+'use strict';
+(function (root) {
+  const clean = value => String(value || '').normalize('NFKC').replace(/\s+/g, '');
+  function positive(value) {
+    const text = clean(value).replace(/,/g, '');
+    if (!/^\d+(?:\.\d+)?$/.test(text) || !(Number(text) > 0)) throw Error('オッズに未発表・異常値があります。');
+    return Number(text);
+  }
+  function placeRange(value) {
+    const parts = clean(value).split(/[～〜~\-−]/);
+    if (parts.length !== 2) throw Error('複勝オッズの範囲を確認できません。');
+    const low = positive(parts[0]), high = positive(parts[1]);
+    if (high < low) throw Error('複勝オッズの上下限が逆です。');
+    return {low, high};
+  }
+  function assertIdentity(page, request) {
+    const [year, month, day] = request.date.split('-').map(Number);
+    const text = clean(page.identity);
+    if (!text.includes(`${year}年${month}月${day}日`) || !text.includes(request.venue) ||
+        !new RegExp(`(?:^|[^0-9])(?:第)?${request.race}(?:レース|R)`, 'i').test(text)) {
+      throw Error('JRAページの開催日・競馬場・レース番号を照合できません。');
+    }
+  }
+  function oddsTime(page) {
+    const match = clean(page.text).match(/(\d{1,2})時(\d{1,2})分(?:現在)?オッズ/);
+    if (!match) throw Error('JRAのオッズ更新時刻を確認できません。');
+    return `${match[1].padStart(2,'0')}:${match[2].padStart(2,'0')}`;
+  }
+  function parseWin(page, request) {
+    assertIdentity(page, request);
+    const candidates = page.tables.filter(rows => rows.some(row => row.map(clean).includes('馬番') && row.some(c => clean(c).startsWith('複勝')) && row.map(clean).includes('単勝')));
+    if (candidates.length !== 1) throw Error('単勝・複勝表を一意に確認できません。');
+    const rows = candidates[0];
+    const headerIndex = rows.findIndex(row => row.map(clean).includes('馬番') && row.map(clean).includes('単勝'));
+    const header = rows[headerIndex].map(clean);
+    const numberIndex = header.indexOf('馬番'), winIndex = header.indexOf('単勝');
+    const placeIndex = header.findIndex(c => c.startsWith('複勝')), nameIndex = header.indexOf('馬名');
+    const horses = [];
+    for (const row of rows.slice(headerIndex + 1)) {
+      if (!/^\d+$/.test(clean(row[numberIndex]))) continue;
+      const horseNumber = Number(clean(row[numberIndex]));
+      if (horses.some(h => h.horseNumber === horseNumber)) throw Error('馬番が重複しています。');
+      const horse = {horseNumber, horseName:nameIndex < 0 ? '' : row[nameIndex], status:'出走'};
+      if (row.some(c => /取消|除外/.test(c))) {
+        // A JRA non-runner is excluded from the input comparisons, not given invented odds.
+        horse.status = '取消'; horse.sourceStatus = row.filter(c => /取消|除外/.test(c)).join(' ');
+      } else {
+        horse.winOdds = positive(row[winIndex]);
+        const placeText = /^[～〜~\-−]$/.test(clean(row[placeIndex+1]))
+          ? row.slice(placeIndex,placeIndex+3).join('') : row[placeIndex];
+        const place = placeRange(placeText);
+        horse.placeOddsLower = place.low; horse.placeOddsUpper = place.high;
+      }
+      horses.push(horse);
+    }
+    const counts = [...clean(page.identity).matchAll(/(?:出走)?(\d{1,2})頭/g)].map(m => Number(m[1]));
+    const uniqueCounts = [...new Set(counts)];
+    if (!uniqueCounts.length && Number.isInteger(page.winTableCount) && page.winTableCount > 0) uniqueCounts.push(page.winTableCount);
+    if (uniqueCounts.length !== 1 || horses.length !== uniqueCounts[0] || !horses.length ||
+        horses.some(h => !Number.isInteger(h.horseNumber) || h.horseNumber < 1 || h.horseNumber > uniqueCounts[0])) {
+      throw Error('出走頭数と取得した馬番を照合できません。');
+    }
+    return {source:'JRA', date:request.date, venue:request.venue, raceNumber:Number(request.race), raceName:page.title,
+      raceMaxHorseCount:uniqueCounts[0], headcountSource:counts.length?'displayed':'complete-win-table-rows', horses, oddsAsOf:oddsTime(page), winSourceUrl:page.url};
+  }
+  function parseQuinella(page, request, snapshot, favorite, {allowTimeMismatch=false}={}) {
+    assertIdentity(page, request);
+    const quinellaTime=oddsTime(page);
+    const timeMismatch=quinellaTime !== snapshot.oddsAsOf;
+    if (timeMismatch && !allowTimeMismatch) throw Error('単勝・複勝と馬連の更新時刻が異なります。もう一度取得してください。');
+    if (!clean(page.text).includes('馬連オッズ(馬番順)')) throw Error('馬連の馬番順オッズ表ではありません。');
+    const values = new Map();
+    for (const rows of page.tables) {
+      const first = rows[0] || [];
+      if (!first.length || new Set(first.map(clean)).size !== 1 || !/^\d+$/.test(clean(first[0]))) continue;
+      const a = Number(clean(first[0]));
+      for (const row of rows.slice(1)) {
+        if (row.length !== 2 || !/^\d+$/.test(clean(row[0]))) continue;
+        const b = Number(clean(row[0]));
+        if (a !== favorite && b !== favorite) continue;
+        const partner = a === favorite ? b : a;
+        const horse = snapshot.horses.find(h => h.horseNumber === partner);
+        if (!horse || horse.status === '取消') continue;
+        if (values.has(partner)) throw Error('馬連の組み合わせが重複しています。');
+        values.set(partner, positive(row[1]));
+      }
+    }
+    const horses = snapshot.horses.map(h => {
+      if (h.status === '取消' || h.horseNumber === favorite) return {...h,quinellaOdds:null};
+      if (!values.has(h.horseNumber)) throw Error(`${h.horseNumber}番との馬連オッズを取得できません。`);
+      return {...h,quinellaOdds:values.get(h.horseNumber)};
+    });
+    return {...snapshot,horses,oddsAsOf:timeMismatch?null:snapshot.oddsAsOf,
+      oddsTimes:{win:snapshot.oddsAsOf,place:snapshot.oddsAsOf,quinella:quinellaTime},timeMismatch,
+      quinellaSourceUrl:page.url,acquiredAt:new Date().toISOString(),ruleVersion:'father-original-2026-09-06'};
+  }
+  function chooseLink(page, predicate) {
+    const matches = page.links.filter(predicate);
+    const links = matches.filter((link,index) => !link.action || matches.findIndex(other=>other.action===link.action && other.href===link.href)===index);
+    if (links.length !== 1) throw Error(`対象リンクを選べません（候補${links.length}件）。`);
+    return {action:'click',index:links[0].index,href:links[0].href};
+  }
+  function next(page, job) {
+    const {request} = job;
+    if (job.phase === 'home') return {...chooseLink(page,l => clean(l.text) === 'オッズ'),phase:'meeting'};
+    if (job.phase === 'meeting') {
+      const [year, month, day] = request.date.split('-').map(Number);
+      const dateKey=request.date.replace(/-/g,'');
+      // Observed JRA meeting links carry the full date in doAction, but the page has no year text.
+      return {...chooseLink(page,l => new RegExp(`^\\d+回${request.venue}\\d+日$`).test(clean(l.text)) &&
+        (l.action ? new RegExp(`^return\\s+doAction\\('/JRADB/accessO\\.html',\\s*'pw15orl[^']*${dateKey}/[A-Fa-f0-9]+'\\);?$`).test(l.action)
+          : clean(l.context).includes(`${month}月${day}日`) && clean(page.text).includes(`${year}年`))),phase:'race'};
+    }
+    if (job.phase === 'race') {
+      const [year,month,day]=request.date.split('-').map(Number);
+      if(page.heading && (!clean(page.heading).includes(`${year}年${month}月${day}日`) || !clean(page.heading).includes(request.venue))) throw Error('選択した開催が指定日・競馬場と一致しません。');
+      return {...chooseLink(page,l => clean(l.text).replace(/・/g,'') === '単勝複勝' &&
+        new RegExp(`(?:^|[^0-9])${request.race}(?:レース|R)`).test(clean(l.context))),phase:'win'};
+    }
+    if (job.phase === 'win') {
+      const snapshot = parseWin(page,request);
+      // Favorite selection uses exactly the engine's ascending win-odds / horse-number order.
+      const eligible = snapshot.horses.filter(h => h.status !== '取消').sort((a,b) => a.winOdds-b.winOdds || a.horseNumber-b.horseNumber);
+      if (!eligible.length) throw Error('出走馬がありません。');
+      return {...chooseLink(page,l => clean(l.text) === '馬連'),phase:'quinella',snapshot,favorite:eligible[0].horseNumber};
+    }
+    // The Android caller must obtain explicit confirmation before calculating mixed times.
+    if (job.phase === 'quinella') return {action:'complete',snapshot:parseQuinella(page,request,job.snapshot,job.favorite,{allowTimeMismatch:true})};
+    throw Error('取得手順が不正です。');
+  }
+  // Executed only in the isolated JRA WebView, without a native JavaScript bridge.
+  function capturePage() {
+    function text(node) { return node ? (node.innerText || node.textContent || '').trim() : ''; }
+    const tableNodes = [...document.querySelectorAll('table')].filter(t => !t.querySelector('table'));
+    const tables = tableNodes.map(t => {
+      const grid=[];
+      [...t.rows].forEach((row,r) => {
+        grid[r] ||= []; let c=0;
+        [...row.cells].forEach(cell => {
+          while (grid[r][c] !== undefined) c++;
+          for(let dr=0;dr<cell.rowSpan;dr++) for(let dc=0;dc<cell.colSpan;dc++) {grid[r+dr] ||= [];grid[r+dr][c+dc]=text(cell);}
+          c+=cell.colSpan;
+        });
+      });
+      const caption=text(t.caption);
+      if(/^\d+$/.test(caption))grid.unshift([caption]);
+      return grid;
+    });
+    const links=[...document.querySelectorAll('a')].map((a,index) => {
+      const row=a.closest('tr');
+      let context=text(row || a.closest('li') || a.parentElement);
+      // JRA's race number is an image alt in the row header, not innerText.
+      // Read only that header: WIN5 images elsewhere in the row are not race numbers.
+      const raceHeader=row?.querySelector('th.race_num');
+      if(raceHeader) context+=' '+text(raceHeader)+' '+[...raceHeader.querySelectorAll('img[alt]')].map(img=>img.getAttribute('alt') || '').join(' ');
+      const section=a.closest('section');
+      if(section && text(section).length<3000) context+=' '+text(section);
+      let p=a.parentElement;
+      for(let i=0;p && i<4;i++,p=p.parentElement) {
+        const previous=p.previousElementSibling;
+        if(previous && /[月日]/.test(text(previous)) && text(previous).length<150) context+=' '+text(previous);
+      }
+      return {index,text:text(a),href:a.getAttribute('href') || '',action:a.getAttribute('onclick') || '',context,visible:a.getClientRects().length>0 && getComputedStyle(a).visibility!=='hidden'};
+    }).filter(link=>link.visible);
+    const main=document.querySelector('main,#main,#mainContents,#main_contents') || document.body;
+    // Prefer the smallest odds-table ancestor with explicit race metadata.
+    let identity='';
+    const oddsTable=tableNodes.find(t=>/単勝|馬連/.test(text(t)));
+    for(let p=oddsTable?.parentElement;p && !identity;p=p.parentElement) {
+      const value=text(p);
+      if(/\d{4}年\s*\d{1,2}月\s*\d{1,2}日/.test(value) && /\d+頭/.test(value))identity=value;
+    }
+    const heading=[...document.querySelectorAll('h1')].map(text).find(value=>value.includes('オッズ') && /\d{4}年/.test(value)) || '';
+    if(heading)identity=heading;
+    else if(!identity)identity=text(main);
+    const winTables=tableNodes.filter(t=>t.matches('table.tanpuku'));
+    const winTableCount=winTables.length===1 ? [...winTables[0].tBodies].reduce((sum,body)=>sum+body.rows.length,0) : null;
+    return {url:location.href,title:document.title,text:text(document.body),identity,heading,winTableCount,tables,links};
+  }
+  const api={positive,placeRange,assertIdentity,parseWin,parseQuinella,next,capturePage};
+  if (typeof module !== 'undefined' && module.exports) module.exports=api;
+  else root.JraSource=api;
+})(globalThis);
+
+},"domain/father-original/multiMethodEngine.js":function(module,exports,require){
+'use strict';
+
+const defaultRuleProfile = require('./ruleProfile');
+const { selectMethod, isValidOdds } = require('./methodSelection');
+const { buildFormationOne, buildFormationTwo } = require('./formation');
+
+const STATUS_SCRATCHED = '取消';
+
+/**
+ * Runs win, place, and linked-quinella (from the win favorite) selection
+ * independently, then derives the two final sanrenpuku formations from their
+ * results.
+ *
+ * horses: array of { horseNumber, horseName?, winOdds, placeOddsLower,
+ *   quinellaOdds, status } — quinellaOdds is this horse's linked-quinella odds
+ *   against the win favorite; the favorite itself does not need one.
+ * raceMaxHorseCount: this race's total headcount (used for the hole-candidate bound).
+ * ruleProfileOverrides: optional partial overrides of defaultRuleProfile.
+ *
+ * Does not mutate the input array or its elements. Returns the same result for
+ * the same input and rule profile.
+ */
+function runAllMethods(horses, raceMaxHorseCount, ruleProfileOverrides = {}) {
+  if (!Array.isArray(horses)) {
+    return {
+      success: false,
+      error: { code: 'INVALID_INPUT', message: 'horses must be an array' },
+    };
+  }
+
+  if (
+    typeof raceMaxHorseCount !== 'number' ||
+    !Number.isFinite(raceMaxHorseCount) ||
+    raceMaxHorseCount <= 0
+  ) {
+    return {
+      success: false,
+      error: {
+        code: 'INVALID_RACE_MAX_HORSE_COUNT',
+        message: 'raceMaxHorseCount must be a positive finite number',
+      },
+    };
+  }
+
+  const ruleProfile = { ...defaultRuleProfile, ...ruleProfileOverrides };
+
+  const scratched = [];
+  const running = [];
+  for (const horse of horses) {
+    if (horse.status === STATUS_SCRATCHED) {
+      scratched.push(horse);
+    } else {
+      running.push(horse);
+    }
+  }
+
+  const winSelection = selectMethod({
+    runningHorses: running,
+    scratchedHorses: scratched,
+    oddsField: 'winOdds',
+    preExclude: (odds) => odds > ruleProfile.oddsUpperLimit,
+    preExclusionReason: 'oddsOverLimit',
+    raceMaxHorseCount,
+    ruleProfile,
+  });
+  if (!winSelection.success) {
+    return winSelection;
+  }
+
+  const placeSelection = selectMethod({
+    runningHorses: running,
+    scratchedHorses: scratched,
+    oddsField: 'placeOddsLower',
+    preExclude: (odds) => odds >= ruleProfile.placeOddsExclusionLower,
+    preExclusionReason: 'placeOddsOverLimit',
+    raceMaxHorseCount,
+    ruleProfile,
+  });
+  if (!placeSelection.success) {
+    return placeSelection;
+  }
+
+  const winPopularityOrder = winSelection.horses
+    .filter((h) => h.oddsRank !== null)
+    .sort((a, b) => a.oddsRank - b.oddsRank)
+    .map((h) => h.horseNumber);
+
+  if (winPopularityOrder.length === 0) {
+    return {
+      success: false,
+      error: { code: 'NO_WIN_FAVORITE', message: 'no running horse has a usable winOdds' },
+    };
+  }
+
+  const winFavoriteHorseNumber = winPopularityOrder[0];
+  const winPopularityTopFour = winPopularityOrder.slice(0, ruleProfile.fixedTopFourCount);
+  const winPopularitySecondToFourth = winPopularityTopFour.slice(1);
+
+  const quinellaPartners = running.filter((h) => h.horseNumber !== winFavoriteHorseNumber);
+  for (const horse of quinellaPartners) {
+    if (!isValidOdds(horse.quinellaOdds)) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_ODDS',
+          message: `quinellaOdds is invalid for horseNumber=${horse.horseNumber}`,
+          horseNumber: horse.horseNumber,
+        },
+      };
+    }
+  }
+
+  const quinellaPartnerSelection = selectMethod({
+    runningHorses: quinellaPartners,
+    scratchedHorses: scratched,
+    oddsField: 'quinellaOdds',
+    preExclude: (odds) => odds >= ruleProfile.quinellaOddsExclusionLower,
+    preExclusionReason: 'quinellaOddsOverLimit',
+    raceMaxHorseCount,
+    ruleProfile,
+  });
+  if (!quinellaPartnerSelection.success) {
+    return quinellaPartnerSelection;
+  }
+
+  const favoriteHorse = running.find((h) => h.horseNumber === winFavoriteHorseNumber);
+  const quinellaAxisEntry = {
+    horseNumber: favoriteHorse.horseNumber,
+    horseName: favoriteHorse.horseName,
+    quinellaOdds: null,
+    status: favoriteHorse.status,
+    preExcluded: false,
+    preExclusionReason: null,
+    oddsRank: null,
+    fixedTopFour: false,
+    oddsComparison: null,
+    lastHorseRetained: false,
+    holeCandidate: false,
+    quinellaAxis: true,
+    finallyRetained: true,
+    excluded: false,
+  };
+
+  const quinellaHorses = [
+    quinellaAxisEntry,
+    ...quinellaPartnerSelection.horses.map((h) => ({ ...h, quinellaAxis: false })),
+  ];
+
+  const quinellaHoleHorseNumbers = quinellaPartnerSelection.horses
+    .filter((h) => h.holeCandidate)
+    .map((h) => h.horseNumber)
+    .sort((a, b) => a - b);
+
+  const quinellaSelection = {
+    success: true,
+    horses: quinellaHorses,
+    meta: {
+      ...quinellaPartnerSelection.meta,
+      axisHorseNumber: winFavoriteHorseNumber,
+      holeCandidateHorseNumbers: quinellaHoleHorseNumbers,
+    },
+  };
+
+  const formationOne = buildFormationOne({
+    winFavoriteHorseNumber,
+    winPopularitySecondToFourth,
+    quinellaHoleHorseNumbers,
+  });
+
+  const formationTwo = buildFormationTwo({
+    winPopularityTopFour,
+    quinellaHoleHorseNumbers,
+  });
+
+  return {
+    success: true,
+    win: winSelection,
+    place: placeSelection,
+    quinella: quinellaSelection,
+    formation: {
+      winFavoriteHorseNumber,
+      winPopularityTopFour,
+      quinellaHoleHorseNumbers,
+      formationOne,
+      formationTwo,
+    },
+  };
+}
+
+module.exports = { runAllMethods };
+
+},"domain/father-original/ruleProfile.js":function(module,exports,require){
+'use strict';
+
+const defaultRuleProfile = {
+  oddsUpperLimit: 100.0,
+  placeOddsExclusionLower: 10.0,
+  quinellaOddsExclusionLower: 150.0,
+  fixedTopFourCount: 4,
+  oddsComparisonThreshold: 1.5,
+  holeCandidateOddsThreshold: 10.0,
+  holeCandidateMultiplier: 3,
+  tiebreakCompare: (a, b) => a.horseNumber - b.horseNumber,
+};
+
+module.exports = defaultRuleProfile;
+
+},"domain/father-original/methodSelection.js":function(module,exports,require){
+'use strict';
+
+const { evaluateAxisCandidates } = require('./axisCandidate');
+const { evaluateHoleCandidates } = require('./holeCandidate');
+
+function isValidOdds(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+/**
+ * Generic pre-exclusion + odds-rank selection pipeline shared by every method
+ * (win, place, linked quinella). Scratched horses must already be removed from
+ * `runningHorses` and passed separately in `scratchedHorses` so they still show up
+ * in the result list, marked as excluded, without going through odds validation.
+ *
+ * options:
+ *   runningHorses: horses (status !== scratched) each carrying `oddsField`
+ *   scratchedHorses: horses excluded before this pipeline runs
+ *   oddsField: property name holding this method's odds value
+ *   preExclude(oddsValue): returns true when the horse must be pre-excluded
+ *   preExclusionReason: string reason recorded for horses preExclude() rejects
+ *   raceMaxHorseCount: race's total headcount, used for the hole-candidate bound
+ *   ruleProfile: thresholds (see ruleProfile.js)
+ *
+ * Returns { success, horses, meta } mirroring predictionEngine.run(), or
+ * { success: false, error } when an odds value is invalid.
+ */
+function selectMethod({
+  runningHorses,
+  scratchedHorses,
+  oddsField,
+  preExclude,
+  preExclusionReason,
+  raceMaxHorseCount,
+  ruleProfile,
+}) {
+  for (const horse of runningHorses) {
+    if (!isValidOdds(horse[oddsField])) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_ODDS',
+          message: `${oddsField} is invalid for horseNumber=${horse.horseNumber}`,
+          horseNumber: horse.horseNumber,
+        },
+      };
+    }
+  }
+
+  const oddsAccessor = (horse) => horse[oddsField];
+
+  const preExcluded = [];
+  const target = [];
+  for (const horse of runningHorses) {
+    if (preExclude(horse[oddsField])) {
+      preExcluded.push(horse);
+    } else {
+      target.push(horse);
+    }
+  }
+
+  const sortedTarget = [...target].sort((a, b) => {
+    if (a[oddsField] !== b[oddsField]) {
+      return a[oddsField] - b[oddsField];
+    }
+    return ruleProfile.tiebreakCompare(a, b);
+  });
+
+  const axisResults = evaluateAxisCandidates(sortedTarget, ruleProfile, oddsAccessor);
+  const holeResult = evaluateHoleCandidates(
+    sortedTarget,
+    raceMaxHorseCount,
+    ruleProfile,
+    oddsAccessor,
+  );
+
+  const resultHorses = [];
+
+  for (const horse of scratchedHorses) {
+    resultHorses.push({
+      horseNumber: horse.horseNumber,
+      horseName: horse.horseName,
+      [oddsField]: horse[oddsField],
+      status: horse.status,
+      preExcluded: true,
+      preExclusionReason: 'scratched',
+      oddsRank: null,
+      fixedTopFour: false,
+      oddsComparison: null,
+      lastHorseRetained: false,
+      holeCandidate: false,
+      finallyRetained: false,
+      excluded: true,
+    });
+  }
+
+  for (const horse of preExcluded) {
+    resultHorses.push({
+      horseNumber: horse.horseNumber,
+      horseName: horse.horseName,
+      [oddsField]: horse[oddsField],
+      status: horse.status,
+      preExcluded: true,
+      preExclusionReason,
+      oddsRank: null,
+      fixedTopFour: false,
+      oddsComparison: null,
+      lastHorseRetained: false,
+      holeCandidate: false,
+      finallyRetained: false,
+      excluded: true,
+    });
+  }
+
+  for (const horse of sortedTarget) {
+    const axis = axisResults.get(horse.horseNumber);
+    const holeCandidate = holeResult.holeCandidateNumbers.has(horse.horseNumber);
+    const finallyRetained =
+      axis.fixedTopFour === true ||
+      axis.oddsComparison?.retained === true ||
+      axis.lastHorseRetained === true ||
+      holeCandidate === true;
+    resultHorses.push({
+      horseNumber: horse.horseNumber,
+      horseName: horse.horseName,
+      [oddsField]: horse[oddsField],
+      status: horse.status,
+      preExcluded: false,
+      preExclusionReason: null,
+      oddsRank: axis.oddsRank,
+      fixedTopFour: axis.fixedTopFour,
+      oddsComparison: axis.oddsComparison,
+      lastHorseRetained: axis.lastHorseRetained,
+      holeCandidate,
+      finallyRetained,
+      excluded: !finallyRetained,
+    });
+  }
+
+  return {
+    success: true,
+    horses: resultHorses,
+    meta: {
+      raceMaxHorseCount,
+      targetCount: sortedTarget.length,
+      holeCandidate: {
+        n: holeResult.n,
+        centerRank: holeResult.centerRank,
+        targetRanks: holeResult.targetRanks,
+      },
+    },
+  };
+}
+
+module.exports = { selectMethod, isValidOdds };
+
+},"domain/father-original/axisCandidate.js":function(module,exports,require){
+'use strict';
+
+const { compareOdds } = require('./oddsComparison');
+
+const defaultOddsAccessor = (horse) => horse.winOdds;
+
+/**
+ * sortedTargetHorses: horses already excluded of scratched/over-limit and sorted by
+ * odds rank (ascending odds, tiebreak per ruleProfile.tiebreakCompare).
+ *
+ * oddsAccessor: reads the odds value used for comparison from a horse. Defaults to
+ * winOdds so existing win-odds callers are unaffected; pass a different accessor
+ * (e.g. placeOddsLower, quinellaOdds) to reuse this same logic for other methods.
+ *
+ * Returns a Map keyed by horseNumber -> {
+ *   oddsRank, fixedTopFour, oddsComparison (or null), lastHorseRetained
+ * }
+ */
+function evaluateAxisCandidates(sortedTargetHorses, ruleProfile, oddsAccessor = defaultOddsAccessor) {
+  const total = sortedTargetHorses.length;
+  const fixedCount = Math.min(ruleProfile.fixedTopFourCount, total);
+  const results = new Map();
+
+  for (let i = 0; i < fixedCount; i += 1) {
+    const horse = sortedTargetHorses[i];
+    const isLastHorse = i === total - 1;
+    results.set(horse.horseNumber, {
+      oddsRank: i + 1,
+      fixedTopFour: true,
+      oddsComparison: null,
+      lastHorseRetained: isLastHorse,
+    });
+  }
+
+  for (let i = fixedCount; i < total; i += 1) {
+    const horse = sortedTargetHorses[i];
+    const rank = i + 1;
+    const isLastHorse = i === total - 1;
+
+    if (isLastHorse) {
+      results.set(horse.horseNumber, {
+        oddsRank: rank,
+        fixedTopFour: false,
+        oddsComparison: null,
+        lastHorseRetained: true,
+      });
+    } else {
+      const nextHorse = sortedTargetHorses[i + 1];
+      const comparison = compareOdds(
+        { winOdds: oddsAccessor(horse) },
+        { winOdds: oddsAccessor(nextHorse) },
+        ruleProfile.oddsComparisonThreshold,
+      );
+      results.set(horse.horseNumber, {
+        oddsRank: rank,
+        fixedTopFour: false,
+        oddsComparison: {
+          rankA: rank,
+          rankB: rank + 1,
+          ...comparison,
+        },
+        lastHorseRetained: false,
+      });
+    }
+  }
+
+  return results;
+}
+
+module.exports = { evaluateAxisCandidates };
+
+},"domain/father-original/oddsComparison.js":function(module,exports,require){
+'use strict';
+
+/**
+ * A (current horse) vs B (next horse): ratio is always B.winOdds / A.winOdds.
+ * A is retained when ratio >= threshold.
+ */
+function compareOdds(horseA, horseB, threshold) {
+  const ratio = horseB.winOdds / horseA.winOdds;
+  return {
+    oddsA: horseA.winOdds,
+    oddsB: horseB.winOdds,
+    ratio,
+    threshold,
+    retained: ratio >= threshold,
+  };
+}
+
+module.exports = { compareOdds };
+
+},"domain/father-original/holeCandidate.js":function(module,exports,require){
+'use strict';
+
+const defaultOddsAccessor = (horse) => horse.winOdds;
+
+/**
+ * sortedTargetHorses: horses already excluded of scratched/over-limit and sorted by
+ * odds rank (ascending odds, tiebreak per ruleProfile.tiebreakCompare).
+ *
+ * oddsAccessor: reads the odds value used for the threshold count from a horse.
+ * Defaults to winOdds so existing win-odds callers are unaffected; pass a different
+ * accessor to reuse this same logic for other methods (place, linked quinella).
+ *
+ * N = count of target horses with odds <= holeCandidateOddsThreshold (10.0 inclusive).
+ * centerRank = N * holeCandidateMultiplier.
+ * If centerRank > raceMaxHorseCount, no hole candidates are produced.
+ * Otherwise candidate ranks are centerRank-1, centerRank, centerRank+1, dropping any
+ * rank below 1 or beyond the number of ranked target horses.
+ */
+function evaluateHoleCandidates(
+  sortedTargetHorses,
+  raceMaxHorseCount,
+  ruleProfile,
+  oddsAccessor = defaultOddsAccessor,
+) {
+  const total = sortedTargetHorses.length;
+  const n = sortedTargetHorses.filter(
+    (horse) => oddsAccessor(horse) <= ruleProfile.holeCandidateOddsThreshold,
+  ).length;
+  const centerRank = n * ruleProfile.holeCandidateMultiplier;
+
+  const holeCandidateNumbers = new Set();
+
+  if (centerRank < 1 || centerRank > raceMaxHorseCount) {
+    return { n, centerRank, targetRanks: [], holeCandidateNumbers };
+  }
+
+  const targetRanks = [centerRank - 1, centerRank, centerRank + 1].filter(
+    (rank) => rank >= 1 && rank <= total,
+  );
+
+  for (const rank of targetRanks) {
+    holeCandidateNumbers.add(sortedTargetHorses[rank - 1].horseNumber);
+  }
+
+  return { n, centerRank, targetRanks, holeCandidateNumbers };
+}
+
+module.exports = { evaluateHoleCandidates };
+
+},"domain/father-original/formation.js":function(module,exports,require){
+'use strict';
+
+function sortedTriple(numbers) {
+  return [...numbers].sort((a, b) => a - b);
+}
+
+function compareTriples(a, b) {
+  for (let i = 0; i < 3; i += 1) {
+    if (a[i] !== b[i]) {
+      return a[i] - b[i];
+    }
+  }
+  return 0;
+}
+
+function dedupeAndSort(triples) {
+  const seen = new Set();
+  const result = [];
+  for (const triple of triples) {
+    const key = triple.join('-');
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(triple);
+    }
+  }
+  result.sort(compareTriples);
+  return result;
+}
+
+/**
+ * Formation (1): the win favorite as the sole 1st-column axis.
+ *
+ * column1: winFavoriteHorseNumber
+ * column2: winPopularitySecondToFourth (2nd-4th by win odds)
+ * column3: winPopularitySecondToFourth + quinellaHoleHorseNumbers
+ *
+ * Combinations reusing the same horse twice, or duplicate bets after
+ * normalizing each bet to ascending horse-number order, are dropped.
+ */
+function buildFormationOne({ winFavoriteHorseNumber, winPopularitySecondToFourth, quinellaHoleHorseNumbers }) {
+  const column3 = [...winPopularitySecondToFourth, ...quinellaHoleHorseNumbers];
+  const triples = [];
+
+  for (const second of winPopularitySecondToFourth) {
+    for (const third of column3) {
+      if (second === third) {
+        continue;
+      }
+      const triple = [winFavoriteHorseNumber, second, third];
+      if (new Set(triple).size !== 3) {
+        continue;
+      }
+      triples.push(sortedTriple(triple));
+    }
+  }
+
+  return dedupeAndSort(triples);
+}
+
+/**
+ * Formation (2): any 2 distinct horses from the win top-4, combined with any
+ * one linked-quinella hole horse.
+ */
+function buildFormationTwo({ winPopularityTopFour, quinellaHoleHorseNumbers }) {
+  const triples = [];
+
+  for (let i = 0; i < winPopularityTopFour.length; i += 1) {
+    for (let j = i + 1; j < winPopularityTopFour.length; j += 1) {
+      for (const hole of quinellaHoleHorseNumbers) {
+        const triple = [winPopularityTopFour[i], winPopularityTopFour[j], hole];
+        if (new Set(triple).size !== 3) {
+          continue;
+        }
+        triples.push(sortedTriple(triple));
+      }
+    }
+  }
+
+  return dedupeAndSort(triples);
+}
+
+module.exports = { buildFormationOne, buildFormationTwo };
+
+},"browser-import/history.js":function(module,exports,require){
+'use strict';
+
+const STORAGE_KEY = 'father-keiba-web-history-v1';
+const MAX_HISTORY = 50;
+
+function isValidEntry(item) {
+  return Boolean(
+    item &&
+    typeof item === 'object' &&
+    item.snapshot &&
+    typeof item.snapshot.date === 'string' &&
+    typeof item.snapshot.venue === 'string' &&
+    Number.isInteger(item.snapshot.raceNumber) &&
+    item.result &&
+    item.result.success === true &&
+    item.result.formation &&
+    Array.isArray(item.result.formation.formationOne) &&
+    Array.isArray(item.result.formation.formationTwo) &&
+    Number.isFinite(Number(item.comparisonThreshold))
+  );
+}
+
+function loadHistory(storage) {
+  if (!storage || typeof storage.getItem !== 'function') return [];
+  try {
+    const raw = storage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(isValidEntry).slice(0, MAX_HISTORY).map((item, idx) => ({
+      ...item,
+      id: typeof item.id === 'string' && item.id ? item.id : `legacy-${idx}-${item.snapshot.date}-${item.snapshot.venue}-${item.snapshot.raceNumber}`
+    }));
+  } catch {
+    return [];
+  }
+}
+
+function saveHistory(storage, list) {
+  if (!storage || typeof storage.setItem !== 'function') {
+    return { ok: false, error: 'このブラウザでは端末内への履歴保存を利用できません。' };
+  }
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, MAX_HISTORY)));
+    return { ok: true };
+  } catch {
+    return { ok: false, error: '端末の容量不足やプライバシー設定のため履歴を保存できませんでした。' };
+  }
+}
+
+function makeEntryId(entry, now = Date.now()) {
+  const s = entry.snapshot;
+  const rand = Math.random().toString(36).slice(2, 7);
+  return `${now}-${s.date}-${s.venue}${s.raceNumber}R-${rand}`;
+}
+
+function addHistoryEntry(storage, currentList, data) {
+  const entry = {
+    id: makeEntryId(data),
+    savedAt: new Date().toISOString(),
+    snapshot: data.snapshot,
+    result: data.result,
+    comparisonThreshold: data.comparisonThreshold
+  };
+  const nextList = [entry, ...currentList].slice(0, MAX_HISTORY);
+  const res = saveHistory(storage, nextList);
+  if (!res.ok) {
+    return { ok: false, error: res.error, list: currentList, entry };
+  }
+  return { ok: true, list: nextList, entry };
+}
+
+function deleteHistoryEntry(storage, currentList, id) {
+  const index = currentList.findIndex(item => item.id === id);
+  if (index < 0) return { ok: false, error: '対象の履歴が見つかりませんでした。', list: currentList };
+  const nextList = currentList.filter(item => item.id !== id);
+  const res = saveHistory(storage, nextList);
+  if (!res.ok) {
+    return { ok: false, error: '履歴を更新できなかったため削除を中止しました。', list: currentList };
+  }
+  return { ok: true, list: nextList };
+}
+
+function formatOddsTimes(snapshot) {
+  if (snapshot?.oddsTimes) {
+    return `単勝・複勝 ${snapshot.oddsTimes.win} ／ 馬連 ${snapshot.oddsTimes.quinella}`;
+  }
+  return `オッズ時刻 ${snapshot?.oddsAsOf || '記録なし'}`;
+}
+
+function formatResultText(data) {
+  const s = data.snapshot;
+  const r = data.result;
+  const f = r.formation;
+  const partners = f.winPopularityTopFour.slice(1);
+  const columns = [
+    [
+      [f.winFavoriteHorseNumber],
+      partners,
+      [...new Set([...partners, ...f.quinellaHoleHorseNumbers])]
+    ],
+    [
+      f.winPopularityTopFour,
+      f.winPopularityTopFour,
+      f.quinellaHoleHorseNumbers
+    ]
+  ];
+  const threshold = Number(data.comparisonThreshold ?? 1.5);
+  const lines = [
+    `【父の競馬ノート】${s.date} ${s.venue}${s.raceNumber}R（${s.raceMaxHorseCount}頭）`,
+    `オッズ時刻：${formatOddsTimes(s)}`,
+    `比較倍率：${threshold}倍（${threshold === 1.5 ? '標準' : '変更値'}）`
+  ];
+  if (s.timeMismatch) {
+    lines.push('※更新時刻が異なるオッズを確認のうえ計算');
+  }
+  [f.formationOne, f.formationTwo].forEach((bets, i) => {
+    const title = i === 0 ? '① 1番人気を軸にする（3連複）' : '② 上位4頭と馬連穴馬（3連複）';
+    lines.push('', title);
+    columns[i].forEach((nums, j) => {
+      lines.push(`  ${j + 1}列目：${nums.length ? nums.join('・') : '該当なし'}`);
+    });
+    lines.push(`  合計：${bets.length}点（各100円なら ${(bets.length * 100).toLocaleString('ja-JP')}円）`);
+    if (bets.length) {
+      lines.push('  買い目：');
+      bets.forEach(b => lines.push(`    ${b.join(' − ')}`));
+    } else {
+      lines.push('  ※この条件で成立する買い目はありません。');
+    }
+  });
+  for (const [key, label, field] of [['win', '単勝', 'winOdds'], ['place', '複勝（下限）', 'placeOddsLower'], ['quinella', '流し馬連', 'quinellaOdds']]) {
+    lines.push('', `■ ${label}の判定理由`);
+    for (const h of r[key].horses) {
+      const reasons = [];
+      if (h.preExcluded) reasons.push(h.preExclusionReason === 'scratched' ? '出走取消' : 'オッズ上限除外');
+      if (h.fixedTopFour) reasons.push('上位4頭');
+      if (h.quinellaAxis) reasons.push('流し軸');
+      if (h.holeCandidate) reasons.push('穴候補');
+      if (h.lastHorseRetained) reasons.push('最終順位');
+      if (h.oddsComparison) {
+        const c = h.oddsComparison;
+        reasons.push(`${c.oddsB}÷${c.oddsA}=${c.ratio.toFixed(4)}（${c.retained ? '残す' : '除外'}）`);
+      }
+      lines.push(`${h.horseNumber}番 ${h.horseName}：${h.finallyRetained ? '残す' : '除外'} / ${h[field] ?? '—'}倍 / ${reasons.join('・')}`);
+    }
+  }
+  lines.push('', '※コピー時点のオッズによる計算結果です。的中や利益を保証するものではありません。');
+  return lines.join('\n');
+}
+
+module.exports = {
+  STORAGE_KEY,
+  MAX_HISTORY,
+  isValidEntry,
+  loadHistory,
+  saveHistory,
+  addHistoryEntry,
+  deleteHistoryEntry,
+  formatOddsTimes,
+  formatResultText
+};
+
+}},cache={};function load(id){if(!factories[id])throw Error('Missing module: '+id);if(!cache[id]){const m={exports:{}};cache[id]=m;factories[id](m,m.exports,name=>{const parts=id.split('/');parts.pop();for(const p of name.split('/')){if(p==='..')parts.pop();else if(p!=='.')parts.push(p);}return load(parts.join('/')+'.js');});}return cache[id].exports;}load('browser-import/app.js').start();})();</script>
+</body>
+</html>
